@@ -1,0 +1,2 @@
+Actúa como Producto Owner. Basado en el PRD, redacta las 3 Historias de Usuario críticas para el MVP usando formato BDD Gherkin declarativo.
+ 

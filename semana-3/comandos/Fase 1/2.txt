@@ -1,0 +1,1 @@
+Consolida las respuestas en un PRD (specs.md) con In-Scope, Out-Scope y Stack Tecnológico.

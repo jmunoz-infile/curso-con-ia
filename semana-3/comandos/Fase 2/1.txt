@@ -1,0 +1,1 @@
+Actúa como Arquitecto de Software. Genera un modelo C4 a nivel de contenedores para el Mini Jira usando sintaxis estricta Mermaid.js.

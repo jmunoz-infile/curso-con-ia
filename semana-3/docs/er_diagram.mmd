@@ -1,0 +1,59 @@
+erDiagram
+    USER {
+        int id PK
+        string name
+        string email UK
+        string password_hash
+        enum role "admin | usuario"
+        boolean notifications_enabled
+        timestamp created_at
+    }
+
+    TICKET {
+        int id PK
+        string title "max 120 chars"
+        text description
+        enum status "por_hacer | en_progreso | en_revision | listo"
+        enum priority "baja | media | alta"
+        int version
+        int created_by FK
+        int assigned_to FK "nullable"
+        timestamp created_at
+        timestamp updated_at
+        timestamp archived_at "nullable"
+    }
+
+    TAG {
+        int id PK
+        string name
+        string color
+    }
+
+    TICKET_TAG {
+        int ticket_id FK
+        int tag_id FK
+    }
+
+    COMMENT {
+        int id PK
+        int ticket_id FK
+        int author_id FK
+        text body
+        timestamp created_at
+        timestamp edited_at "nullable"
+    }
+
+    MENTION {
+        int id PK
+        int comment_id FK
+        int user_id FK
+    }
+
+    USER ||--o{ TICKET : "crea (created_by)"
+    USER |o--o{ TICKET : "asignado a (assigned_to)"
+    TICKET ||--o{ COMMENT : "contiene"
+    USER ||--o{ COMMENT : "escribe"
+    TICKET ||--o{ TICKET_TAG : "clasificado en"
+    TAG ||--o{ TICKET_TAG : "usada en"
+    COMMENT ||--o{ MENTION : "genera"
+    USER ||--o{ MENTION : "mencionado en"

@@ -1,0 +1,1 @@
+Genera únicamente la vista principal estática (Dashboard) del Mini JIRA. Muestra un tablero Kanban con las columnas To-Do, In Progress y Done, pobladas con datos de ejemplo.

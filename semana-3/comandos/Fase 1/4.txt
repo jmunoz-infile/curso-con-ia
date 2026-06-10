@@ -1,0 +1,1 @@
+Deduce 2 Edge Cases o escenarios de fallo (ej: edición concurrente, entradas nulas). Escríbelos también en Gherkin.

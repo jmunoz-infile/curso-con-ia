@@ -1,0 +1,37 @@
+sequenceDiagram
+    actor Usuario
+    participant SPA as Web App (SPA)
+    participant API as API Server (Fastify)
+    participant DB as PostgreSQL
+
+    Usuario->>SPA: Arrastra ticket a columna "Listo"
+
+    SPA->>API: PATCH /tickets/:id<br/>{ status: "listo", version: 3 }<br/>Authorization: Bearer <JWT>
+
+    API->>API: Verifica firma JWT<br/>Extrae userId y rol
+
+    alt JWT inválido o expirado
+        API-->>SPA: 401 Unauthorized
+        SPA-->>Usuario: Redirige a pantalla de login
+    end
+
+    alt Usuario no es asignado ni admin
+        API-->>SPA: 403 Forbidden
+        SPA-->>Usuario: "No tienes permiso para mover este ticket"
+    end
+
+    API->>DB: SELECT id, assigned_to, status, version<br/>WHERE id = :id AND archived_at IS NULL
+    DB-->>API: { assigned_to: 42, version: 3 }
+
+    alt version cliente != version en BD
+        API-->>SPA: 409 Conflict { editor: "Sofia" }
+        SPA-->>Usuario: "Este ticket fue modificado por Sofia.<br/>Recarga para ver los cambios."
+    end
+
+    API->>DB: UPDATE tickets<br/>SET status = 'listo',<br/>    version = version + 1,<br/>    updated_at = NOW()<br/>WHERE id = :id AND version = 3
+    DB-->>API: { id, status: "listo", version: 4, updated_at }
+
+    API-->>SPA: 200 OK { ticket actualizado }
+
+    SPA->>SPA: Mueve tarjeta a columna "Listo"<br/>Actualiza version local a 4
+    SPA-->>Usuario: Ticket visible en columna "Listo"

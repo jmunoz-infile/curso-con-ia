@@ -1,0 +1,1 @@
+Añade comandos INSERT para poblar Supabase con Mock Data realista: 3 usuarios y 5 tickets en estados To-Do, In-Progress y Done."

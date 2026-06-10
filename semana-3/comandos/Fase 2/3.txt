@@ -1,0 +1,1 @@
+Genera un diagrama Entidad-Relación en Mermaid (erDiagram) para el Mini Jira. Incluye entidades Usuarios, Tickets y sus relaciones con cardinalidad."

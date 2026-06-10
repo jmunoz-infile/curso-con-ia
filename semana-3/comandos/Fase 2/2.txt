@@ -1,0 +1,1 @@
+Ahora genera un diagrama de secuencia en Mermaid mostrando el flujo de la historia: 'Mover ticket de To-Do a Done'. Incluye la interacción Front, API, y BD.

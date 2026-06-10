@@ -1,0 +1,1 @@
+Identifica 5 Edge Cases críticos (fallas de red, entradas nulas, concurrencia extrema) que puedan romper el MVP. Usa matriz de priorización de riesgo."

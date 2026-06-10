@@ -1,0 +1,19 @@
+C4Container
+    title Diagrama de Contenedores — Mini Jira
+
+    Person(usuario, "Usuario", "Miembro del equipo. Crea y gestiona sus propios tickets.")
+    Person(admin, "Administrador", "Gestiona todos los tickets, usuarios y catálogo de etiquetas.")
+
+    System_Boundary(minijira, "Mini Jira") {
+        Container(spa, "Web App (SPA)", "React 18 + Vite", "Interfaz de usuario: tablero Kanban, filtros, dashboard y formularios de ticket.")
+        Container(api, "API Server", "Node.js 20 + Fastify", "Lógica de negocio, autenticación JWT, validación Zod y control de concurrencia optimista.")
+        ContainerDb(db, "Base de Datos", "PostgreSQL 15", "Almacena usuarios, tickets, comentarios, menciones y etiquetas.")
+    }
+
+    System_Ext(resend, "Resend", "Servicio externo de email transaccional.")
+
+    Rel(usuario, spa, "Usa", "HTTPS / Navegador")
+    Rel(admin, spa, "Usa", "HTTPS / Navegador")
+    Rel(spa, api, "Consume", "HTTPS / REST JSON")
+    Rel(api, db, "Lee y escribe", "TCP / Prisma ORM")
+    Rel(api, resend, "Envía notificaciones", "HTTPS / Resend SDK")

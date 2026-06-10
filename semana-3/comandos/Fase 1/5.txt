@@ -1,0 +1,1 @@
+Actúa como QA Lead Senior. Genera un Plan de Pruebas enfocado en los criterios de aceptación Gherkin del backlog anterior.
