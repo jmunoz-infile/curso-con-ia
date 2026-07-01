@@ -1,0 +1,461 @@
+# database-schema.yaml
+# Mini Jira — Esquema de base de datos (PostgreSQL 16.x / Prisma 5.x)
+# Generado a partir de: frontend/docs/specs.md · backend/api-contract.md
+# Fecha: 2026-06-24
+
+version: "1.0"
+stack:
+  motor: postgresql
+  version: "16.x"
+  orm: prisma
+  orm_version: "5.x"
+fuentes:
+  - frontend/docs/specs.md      # PRD — sección 3 (Modelo de Datos) y sección 6 (Concurrencia)
+  - backend/api-contract.md     # Shapes de respuesta y campo `numero` (GET /tickets)
+
+# ─────────────────────────────────────────────
+# TIPOS ENUMERADOS (PostgreSQL ENUM / Prisma enum)
+# ─────────────────────────────────────────────
+enumeraciones:
+  EstadoTicket:
+    valores: [por_hacer, en_progreso, review, listo]
+    notas: >
+      Representa el flujo Kanban en orden. Si en v2 se añade "bloqueado"
+      se requiere una migration de Prisma — no hardcodear en código.
+
+  PrioridadTicket:
+    valores: [alta, media, baja]
+    default: media
+
+  Rol:
+    valores: [admin, user]
+    notas: >
+      Centralizar la lógica de permisos en un módulo/middleware único
+      desde el día 1 (riesgo identificado en specs §11).
+
+  Tema:
+    valores: [light, dark]
+    default: light
+
+# ─────────────────────────────────────────────
+# TABLAS
+# ─────────────────────────────────────────────
+tablas:
+
+  # ════════════════════════════════════════════
+  usuarios:
+  # ════════════════════════════════════════════
+    descripcion: >
+      Representa a los miembros del equipo. Soporta activación/desactivación
+      (soft-disable) sin eliminación física. El único proveedor de identidad
+      en v1 son credenciales propias (email + password); SSO está out-of-scope.
+    columnas:
+      id:
+        tipo: UUID
+        restricciones: [PRIMARY KEY, NOT NULL]
+        default: gen_random_uuid()
+        notas: Identificador inmutable. No cambia nunca.
+
+      nombre:
+        tipo: VARCHAR(255)
+        restricciones: [NOT NULL]
+
+      email:
+        tipo: VARCHAR(255)
+        restricciones: [NOT NULL, UNIQUE]
+        notas: >
+          Identificador de login. Inmutable una vez creado en v1
+          (no hay endpoint PATCH /me/email). Si se intenta registrar un
+          email ya existente → HTTP 409 CONFLICT.
+
+      password_hash:
+        tipo: VARCHAR(255)
+        restricciones: [NOT NULL]
+        notas: >
+          Almacena el hash bcrypt generado por el backend.
+          NUNCA se devuelve en ningún response de la API.
+
+      rol:
+        tipo: ENUM(Rol)
+        restricciones: [NOT NULL]
+        notas: >
+          Solo admin puede crear usuarios (POST /users). El rol
+          se asigna en la creación y no hay endpoint para cambiarlo en v1.
+
+      tema:
+        tipo: ENUM(Tema)
+        restricciones: [NOT NULL]
+        default: light
+        notas: >
+          Preferencia de modo oscuro. Persiste entre sesiones.
+          Se actualiza vía PATCH /me; se devuelve en el login
+          para que el cliente inicialice el estado visual sin delay.
+
+      activo:
+        tipo: BOOLEAN
+        restricciones: [NOT NULL]
+        default: true
+        notas: >
+          Soft-disable: un usuario inactivo no puede autenticarse
+          (devuelve HTTP 403 FORBIDDEN). Sus tickets y comentarios
+          históricos se conservan intactos.
+
+      creado_en:
+        tipo: TIMESTAMPTZ
+        restricciones: [NOT NULL]
+        default: NOW()
+        notas: Inmutable. Nunca se actualiza.
+
+    claves_foraneas: []
+
+    indices:
+      - nombre: uq_usuarios_email
+        columnas: [email]
+        tipo: UNIQUE
+        notas: >
+          Garantiza unicidad de email a nivel de base de datos
+          (segunda línea de defensa tras la validación del ORM).
+
+      - nombre: idx_usuarios_activo
+        columnas: [activo]
+        tipo: BTREE
+        notas: >
+          Acelera el filtro de usuarios activos en los selectors
+          del frontend (FilterBar, TicketForm, AdminPage).
+
+    notas_de_negocio:
+      - "No existe eliminación física de usuarios en v1."
+      - "El password_hash usa bcrypt (Nodemailer gestiona solo email, bcrypt gestiona hashing)."
+      - "El JWT tiene TTL de 8h; no hay tabla de sesiones activas en v1 (stateless)."
+      - "El logout invalida el token en cliente; el servidor puede implementar blacklist opcionalmente."
+
+  # ════════════════════════════════════════════
+  tickets:
+  # ════════════════════════════════════════════
+    descripcion: >
+      Entidad central del sistema. Representa una unidad de trabajo en el
+      tablero Kanban. Soporta archivado (soft-delete) y control de
+      concurrencia optimista mediante el campo `version`.
+    columnas:
+      id:
+        tipo: UUID
+        restricciones: [PRIMARY KEY, NOT NULL]
+        default: gen_random_uuid()
+        notas: Identificador inmutable.
+
+      numero:
+        tipo: INTEGER
+        restricciones: [NOT NULL, UNIQUE]
+        default: autoincrement()   # GENERATED ALWAYS AS IDENTITY en DDL puro
+        notas: >
+          Entero secuencial de solo lectura para el usuario (mostrado como #1, #2...).
+          No es el PK — permite que las URLs usen UUID sin exponer la secuencia interna.
+          En Prisma: @default(autoincrement()) con @unique.
+
+      titulo:
+        tipo: VARCHAR(200)
+        restricciones: [NOT NULL]
+        notas: >
+          Máximo 200 caracteres. La UI muestra un contador "X / 200".
+          Validación también en backend → HTTP 422 con field: "titulo".
+
+      descripcion:
+        tipo: TEXT
+        restricciones: [NULL]
+
+      estado:
+        tipo: ENUM(EstadoTicket)
+        restricciones: [NOT NULL]
+        default: por_hacer
+        notas: >
+          El estado inicial siempre es por_hacer (asignado por el backend,
+          no por el cliente). Un user puede cambiar el estado de sus propios
+          tickets; un admin puede cambiar cualquiera.
+
+      prioridad:
+        tipo: ENUM(PrioridadTicket)
+        restricciones: [NOT NULL]
+        default: media
+
+      asignado_a:
+        tipo: UUID
+        restricciones: [NULL]
+        referencia: usuarios(id)
+        on_delete: SET NULL
+        notas: >
+          Nullable: un ticket puede existir sin asignado.
+          Solo admin puede asignar/reasignar (PATCH con campo asignado_a).
+          Si el usuario asignado es desactivado, el FK queda apuntando a un
+          usuario inactivo — la UI debe manejar este caso mostrando el nombre
+          con un indicador "(inactivo)".
+
+      creado_por:
+        tipo: UUID
+        restricciones: [NOT NULL]
+        referencia: usuarios(id)
+        on_delete: RESTRICT
+        notas: >
+          Inmutable. El backend lo asigna desde el JWT; el cliente no lo envía.
+          RESTRICT evita borrar un usuario que tiene tickets creados.
+
+      fecha_vcto:
+        tipo: DATE
+        restricciones: [NULL]
+        notas: >
+          Solo fecha sin hora (YYYY-MM-DD). El cliente envía y recibe
+          en formato "2026-06-30". Sin timezone — se interpreta como
+          fecha local del usuario.
+
+      etiquetas:
+        tipo: TEXT[]
+        restricciones: [NOT NULL]
+        default: "'{}'"   # array vacío PostgreSQL
+        notas: >
+          Array PostgreSQL de texto libre. Máximo 5 elementos,
+          restricción aplicada en capa de aplicación (backend + frontend).
+          El input de etiquetas se deshabilita al alcanzar el límite.
+          En Prisma: String[] con @db.Array(db.Text).
+
+      archivado:
+        tipo: BOOLEAN
+        restricciones: [NOT NULL]
+        default: false
+        notas: >
+          Soft-delete. El botón en UI se llama "Eliminar" pero la acción
+          real es PATCH { archivado: true }. Los tickets archivados
+          NO aparecen en el board principal, pero SÍ se incluyen en las
+          métricas históricas del dashboard.
+
+      archivado_en:
+        tipo: TIMESTAMPTZ
+        restricciones: [NULL]
+        notas: >
+          Se rellena cuando archivado cambia a true.
+          Solo admin puede revertirlo (archivado: false).
+          Se setea a NULL al desarchivar.
+
+      creado_en:
+        tipo: TIMESTAMPTZ
+        restricciones: [NOT NULL]
+        default: NOW()
+        notas: Inmutable.
+
+      actualizado_en:
+        tipo: TIMESTAMPTZ
+        restricciones: [NOT NULL]
+        default: NOW()
+        notas: >
+          Actualizado automáticamente en cada PATCH exitoso.
+          En Prisma: @updatedAt (el ORM gestiona el valor automáticamente).
+
+      version:
+        tipo: INTEGER
+        restricciones: [NOT NULL]
+        default: 1
+        notas: >
+          Control de concurrencia optimista. El cliente lee `version` al abrir
+          el modal y lo reenvía en cada PATCH. El backend verifica que
+          version_cliente == version_db; si coincide, aplica el cambio e
+          incrementa en 1. Si no coincide → HTTP 409 CONFLICT con mensaje:
+          "El ticket fue modificado. Recarga y vuelve a guardar."
+          Este campo DEBE estar en la primera migration — riesgo crítico
+          identificado en specs §11.
+
+    claves_foraneas:
+      - columna: asignado_a
+        referencia: usuarios(id)
+        on_delete: SET NULL
+        on_update: CASCADE
+
+      - columna: creado_por
+        referencia: usuarios(id)
+        on_delete: RESTRICT
+        on_update: CASCADE
+
+    indices:
+      - nombre: idx_tickets_estado
+        columnas: [estado]
+        tipo: BTREE
+        notas: Filtro por columna Kanban.
+
+      - nombre: idx_tickets_archivado
+        columnas: [archivado]
+        tipo: BTREE
+        notas: Separa tickets activos (archivado=false) de archivados.
+
+      - nombre: idx_tickets_estado_archivado
+        columnas: [estado, archivado]
+        tipo: BTREE
+        notas: >
+          Índice compuesto para la query más frecuente del sistema:
+          tickets activos agrupados por estado (board Kanban).
+
+      - nombre: idx_tickets_asignado_a
+        columnas: [asignado_a]
+        tipo: BTREE
+        notas: Filtro "Asignado a mí" en FilterBar.
+
+      - nombre: idx_tickets_creado_por
+        columnas: [creado_por]
+        tipo: BTREE
+        notas: Necesario para permisos (¿es el usuario creador del ticket?).
+
+      - nombre: idx_tickets_creado_en
+        columnas: [creado_en]
+        tipo: BTREE
+        notas: >
+          Consultas de métricas mensuales (GET /metrics/monthly):
+          WHERE creado_en >= fecha_inicio AND creado_en < fecha_fin.
+
+      - nombre: uq_tickets_numero
+        columnas: [numero]
+        tipo: UNIQUE
+        notas: Garantiza unicidad del número de display (#1, #2...).
+
+    notas_de_negocio:
+      - "No existe DELETE físico de tickets en v1 — solo soft-delete vía archivado."
+      - "El campo `version` es OBLIGATORIO en todo PATCH; omitirlo es error de implementación."
+      - "Un ticket en estado 'listo' puede ser archivado — son estados independientes."
+      - "Las etiquetas son texto libre, sin tabla de etiquetas normalizada en v1."
+      - "El `numero` es de solo lectura para el cliente; el backend lo genera."
+
+  # ════════════════════════════════════════════
+  comentarios:
+  # ════════════════════════════════════════════
+    descripcion: >
+      Comentarios que los usuarios añaden a los tickets. Cualquier usuario puede
+      comentar en cualquier ticket visible. Un user solo puede borrar sus propios
+      comentarios; un admin puede borrar cualquiera. No hay edición de comentarios
+      en v1 (no hay PATCH /comments/:id).
+    columnas:
+      id:
+        tipo: UUID
+        restricciones: [PRIMARY KEY, NOT NULL]
+        default: gen_random_uuid()
+
+      ticket_id:
+        tipo: UUID
+        restricciones: [NOT NULL]
+        referencia: tickets(id)
+        on_delete: CASCADE
+        notas: >
+          CASCADE: si el ticket es eliminado físicamente, sus comentarios también.
+          En v1 no hay eliminación física de tickets, pero el CASCADE es la
+          política correcta por consistencia referencial.
+
+      autor_id:
+        tipo: UUID
+        restricciones: [NOT NULL]
+        referencia: usuarios(id)
+        on_delete: RESTRICT
+        notas: >
+          RESTRICT: no permite eliminar un usuario que tiene comentarios.
+          El historial de comentarios debe preservarse aunque el usuario
+          sea desactivado (activo=false).
+
+      cuerpo:
+        tipo: TEXT
+        restricciones: [NOT NULL]
+        notas: >
+          Máximo 2000 caracteres. La UI muestra contador y deshabilita
+          "Publicar" si el campo está vacío. Validación también en backend
+          → HTTP 422 con field: "cuerpo".
+
+      creado_en:
+        tipo: TIMESTAMPTZ
+        restricciones: [NOT NULL]
+        default: NOW()
+        notas: >
+          Inmutable. Los comentarios se muestran en orden ASC por este campo
+          (cronológico). No hay `actualizado_en` porque no existe edición de
+          comentarios en v1.
+
+    claves_foraneas:
+      - columna: ticket_id
+        referencia: tickets(id)
+        on_delete: CASCADE
+        on_update: CASCADE
+
+      - columna: autor_id
+        referencia: usuarios(id)
+        on_delete: RESTRICT
+        on_update: CASCADE
+
+    indices:
+      - nombre: idx_comentarios_ticket_id_creado_en
+        columnas: [ticket_id, creado_en]
+        tipo: BTREE
+        notas: >
+          Índice compuesto para la query principal:
+          SELECT * FROM comentarios WHERE ticket_id = $1 ORDER BY creado_en ASC.
+          Cubre tanto el filtro por ticket como el ordenamiento cronológico
+          sin sort adicional.
+
+      - nombre: idx_comentarios_autor_id
+        columnas: [autor_id]
+        tipo: BTREE
+        notas: >
+          Necesario para verificar permisos en DELETE /comments/:id:
+          ¿es el autor_id del comentario igual al usuario autenticado?
+
+    notas_de_negocio:
+      - "No existe edición de comentarios en v1 (out-of-scope)."
+      - "El borrado es físico (DELETE real) — no hay soft-delete en comentarios."
+      - "Crear un comentario dispara notificación por email al usuario asignado al ticket, salvo que el autor sea el propio asignado."
+      - "@menciones están out-of-scope para v1."
+
+# ─────────────────────────────────────────────
+# RESUMEN DE RELACIONES
+# ─────────────────────────────────────────────
+relaciones:
+  - "usuarios (1) ──< tickets (N)  [campo: creado_por]"
+  - "usuarios (0..1) ──< tickets (N)  [campo: asignado_a, nullable]"
+  - "tickets (1) ──< comentarios (N)  [campo: ticket_id, CASCADE delete]"
+  - "usuarios (1) ──< comentarios (N)  [campo: autor_id, RESTRICT delete]"
+
+# ─────────────────────────────────────────────
+# DECISIONES DE DISEÑO REGISTRADAS
+# ─────────────────────────────────────────────
+decisiones:
+  - id: DD-01
+    titulo: "Soft-delete solo en tickets, no en comentarios"
+    razon: >
+      Los tickets tienen historial de métricas que debe preservarse.
+      Los comentarios son datos secundarios sin impacto en dashboards;
+      el DELETE físico es más simple. Consistente con out-of-scope
+      de vista de archivados en v1.
+
+  - id: DD-02
+    titulo: "etiquetas como TEXT[] en lugar de tabla normalizada"
+    razon: >
+      Máximo 5 etiquetas de texto libre, sin categorías predefinidas,
+      sin búsqueda full-text por etiqueta en el servidor (el filtrado
+      es client-side en v1). La complejidad de una tabla join no aporta
+      valor en este alcance.
+
+  - id: DD-03
+    titulo: "numero como IDENTITY separado del UUID PK"
+    razon: >
+      El UUID es el identificador interno y en URLs. El `numero` es solo
+      para display (#1, #2) y evita exponer la cardinalidad o secuencia
+      interna de UUIDs. Ambos campos son únicos pero cumplen roles distintos.
+
+  - id: DD-04
+    titulo: "version inicial = 1 (no 0)"
+    razon: >
+      Valor truthy en JavaScript. Un valor de 0 podría evaluarse como falsy
+      en validaciones del cliente y omitirse accidentalmente del payload.
+
+  - id: DD-05
+    titulo: "Sin tabla de blacklist de JWT en v1"
+    razon: >
+      La API contract define logout como operación que invalida en el cliente.
+      La blacklist server-side se menciona como opcional. Dada la escala
+      (10 usuarios, tokens de 8h), el riesgo es aceptable en v1.
+
+  - id: DD-06
+    titulo: "asignado_a ON DELETE SET NULL en lugar de RESTRICT"
+    razon: >
+      Si un usuario es desactivado, sus tickets asignados no deben quedar
+      bloqueados. SET NULL permite que el admin reasigne. La UI debe
+      mostrar "(sin asignar)" o "(usuario inactivo)" según corresponda.

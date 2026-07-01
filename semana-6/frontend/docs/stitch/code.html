@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Mini JIRA | Board</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "on-secondary-fixed": "#1a1b1f",
+                    "surface-container": "#eeeef0",
+                    "outline-variant": "#c1c6d7",
+                    "background-primary": "#FFFFFF",
+                    "on-primary-fixed-variant": "#004493",
+                    "secondary-fixed": "#e3e2e7",
+                    "surface-container-lowest": "#ffffff",
+                    "tertiary-fixed": "#ffdbcc",
+                    "inverse-on-surface": "#f0f0f2",
+                    "on-tertiary-container": "#fffbff",
+                    "tertiary-fixed-dim": "#ffb595",
+                    "outline": "#717786",
+                    "status-review": "#FFB340",
+                    "priority-low": "#5856D6",
+                    "surface-container-high": "#e8e8ea",
+                    "on-tertiary-fixed": "#351000",
+                    "on-error": "#ffffff",
+                    "on-surface": "#1a1c1d",
+                    "surface-bright": "#f9f9fb",
+                    "surface-container-low": "#f3f3f5",
+                    "error-container": "#ffdad6",
+                    "surface-elevated": "#FFFFFF",
+                    "priority-high": "#FF3B30",
+                    "on-background": "#1a1c1d",
+                    "inverse-surface": "#2f3132",
+                    "status-done": "#34C759",
+                    "primary": "#0058bc",
+                    "on-error-container": "#93000a",
+                    "status-progress": "#007AFF",
+                    "surface-dim": "#d9dadc",
+                    "on-primary-fixed": "#001a41",
+                    "secondary": "#5d5e63",
+                    "primary-container": "#0070eb",
+                    "on-surface-variant": "#414755",
+                    "on-secondary-fixed-variant": "#46464b",
+                    "tertiary-container": "#c64f00",
+                    "inverse-primary": "#adc6ff",
+                    "primary-fixed-dim": "#adc6ff",
+                    "on-secondary-container": "#626267",
+                    "on-primary-container": "#fefcff",
+                    "primary-fixed": "#d8e2ff",
+                    "on-primary": "#ffffff",
+                    "surface": "#f9f9fb",
+                    "on-tertiary": "#ffffff",
+                    "on-tertiary-fixed-variant": "#7c2e00",
+                    "background": "#f9f9fb",
+                    "surface-variant": "#e2e2e4",
+                    "on-secondary": "#ffffff",
+                    "secondary-fixed-dim": "#c6c6cb",
+                    "surface-tint": "#005bc1",
+                    "tertiary": "#9e3d00",
+                    "error": "#ba1a1a",
+                    "surface-container-highest": "#e2e2e4",
+                    "status-todo": "#8E8E93",
+                    "secondary-container": "#e0dfe4",
+                    "priority-medium": "#FF9500"
+            },
+            "borderRadius": {
+                    "DEFAULT": "12px",
+                    "lg": "14px",
+                    "xl": "16px",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "gutter-mobile": "16px",
+                    "gutter-desktop": "24px",
+                    "unit": "4px",
+                    "margin-mobile": "16px",
+                    "margin-desktop": "40px",
+                    "container-max-width": "1200px"
+            },
+            "fontFamily": {
+                    "headline-lg": ["Inter"],
+                    "headline-md": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "body-md": ["Inter"],
+                    "label-md": ["Inter"],
+                    "label-sm": ["Inter"]
+            },
+            "fontSize": {
+                    "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "headline-md": ["20px", {"lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                    "label-md": ["13px", {"lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500"}],
+                    "body-lg": ["17px", {"lineHeight": "24px", "fontWeight": "400"}],
+                    "body-md": ["15px", {"lineHeight": "22px", "fontWeight": "400"}],
+                    "label-sm": ["11px", {"lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "600"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+        .kanban-column { min-width: 280px; width: 100%; max-width: 320px; }
+        .ticket-card { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1); cursor: grab; }
+        .ticket-card:active { cursor: grabbing; transform: scale(0.98); }
+        .ticket-card:hover { border-color: #007AFF; box-shadow: 0px 4px 6px -1px rgba(0,0,0,0.08), 0px 2px 4px -1px rgba(0,0,0,0.04); }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .custom-shadow { box-shadow: 0px 1px 3px rgba(0,0,0,0.05), 0px 1px 2px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md overflow-hidden flex h-screen">
+<!-- SideNavBar (Shared Component) -->
+<aside class="hidden md:flex flex-col h-full py-6 px-4 bg-surface dark:bg-inverse-surface border-r border-surface-container shadow-sm w-64 shrink-0 overflow-y-auto">
+<div class="mb-10 px-2 flex items-center gap-3">
+<div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+<span class="material-symbols-outlined text-white text-sm">allo</span>
+</div>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-primary dark:text-inverse-primary leading-tight">Mini JIRA</h1>
+<p class="text-label-sm font-label-sm text-on-surface-variant opacity-70">Internal Tool</p>
+</div>
+</div>
+<nav class="flex-1 space-y-1">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-primary dark:text-inverse-primary font-bold border-r-2 border-primary bg-secondary-container transition-colors" href="#">
+<span class="material-symbols-outlined">allo</span>
+<span class="font-label-md text-label-md">Board</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-on-surface-variant dark:text-outline-variant hover:bg-secondary-container dark:hover:bg-secondary-fixed-dim transition-colors group" href="#">
+<span class="material-symbols-outlined group-hover:text-primary">dashboard</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-on-surface-variant dark:text-outline-variant hover:bg-secondary-container dark:hover:bg-secondary-fixed-dim transition-colors group" href="#">
+<span class="material-symbols-outlined group-hover:text-primary">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+</nav>
+<div class="mt-auto p-4 bg-surface-container-low rounded-2xl flex flex-col items-center text-center gap-2">
+<div class="relative w-12 h-12">
+<img alt="Mini JIRA Logo" class="rounded-full w-full h-full border-2 border-white shadow-sm" data-alt="A clean high-key studio portrait of a friendly professional in a minimalist digital avatar style, using a soft blue and white color palette to match the Apple aesthetic. The background is a soft neutral grey with professional lighting and clean lines." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDUyB0Sv0KQ2HD6FIA_wnxUkPDVV--qNXsrvt--kTc6qXtap9arLGT2-8WFJkOVOFbdqu1Z13sBsWsKaYjvTvz1dqUZB0v1DmL5und-Maq9hKJWNNcjwopsxspreqA997-7uciTiLBVwSFb4g6yjuTYNzaprqJ2U18tezUUiOLJWOOhbC4yNzE58kA7kjbTBzNPI0ti02PMsDgfnMEsAOvtEijVclwQ8TJrKe7FD--4GlQlBeuyC_duapgZBZn3v7ggly7Nspuufx4"/>
+<div class="absolute bottom-0 right-0 w-3 h-3 bg-status-done border-2 border-white rounded-full"></div>
+</div>
+<div>
+<p class="font-label-md text-label-md font-bold">Admin User</p>
+<p class="text-label-sm text-on-surface-variant">Admin Role</p>
+</div>
+<button class="mt-2 w-full py-2 bg-primary text-white font-label-md text-label-md rounded-lg shadow-sm active:scale-95 transition-transform">
+                Create Ticket
+            </button>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col min-w-0 bg-background overflow-hidden relative">
+<!-- TopNavBar (Shared Component) -->
+<header class="flex justify-between items-center w-full px-gutter-desktop h-16 max-w-container-max-width mx-auto bg-background dark:bg-on-background z-10 shrink-0">
+<div class="flex items-center gap-6 flex-1">
+<div class="relative max-w-md w-full md:block hidden">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm">search</span>
+<input class="w-full pl-10 pr-4 py-2 bg-surface-container border-none focus:ring-2 focus:ring-primary/20 rounded-xl font-label-md text-label-md transition-all" placeholder="Search tasks, teams, projects..." type="text"/>
+</div>
+<div class="md:hidden">
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">Board</h1>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2 mr-2">
+<button class="p-2 rounded-full hover:bg-surface-container transition-colors relative">
+<span class="material-symbols-outlined text-on-surface-variant">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full border-2 border-background"></span>
+</button>
+<button class="p-2 rounded-full hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant">help</span>
+</button>
+</div>
+<div class="h-8 w-[1px] bg-outline-variant/30"></div>
+<button class="flex items-center gap-2 pl-2 hover:opacity-80 transition-opacity">
+<div class="text-right hidden sm:block">
+<p class="font-label-md text-label-md font-bold leading-none">Laura</p>
+<p class="text-[10px] text-on-surface-variant font-bold tracking-wider uppercase">PO</p>
+</div>
+<img alt="User profile with role indicator" class="w-9 h-9 rounded-full border border-surface-container shadow-sm" data-alt="Close-up professional digital avatar of a female product owner with a confident expression, designed with a clean minimalist aesthetic inspired by Apple interface design. Soft lighting, high-key white and blue color scheme, sleek modern finish." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA5_9vw6lLFfXKJqQnJQOMmbj-dRb_Y8uHimAUY1XIGKhPdQtmuiy40RIjk4HNcgqjCp_8vYEkfPiU7QRezeFWovuj-UV8SVzHtNR959f9CajWNex-NbCKNVdhrnL2rhmSCiyi_V3V8swJ0QgzNZii5ONmVGZ4psKg6MR7-ygqGZTR71X-1G24s-7p4DjHQAe-dTknH-2EtcRDl985nNXnZzV0xPAq229Ky-qhMmjFCUXzkaMpa-91BCTX2jO8kPyy47ySvI9wPanQ"/>
+</button>
+</div>
+</header>
+<!-- Board Section -->
+<div class="flex-1 overflow-x-auto overflow-y-hidden p-gutter-desktop scrollbar-hide">
+<div class="flex gap-gutter-desktop h-full items-start">
+<!-- Column: Por Hacer -->
+<div class="kanban-column flex flex-col h-full bg-surface-container-low rounded-xl p-3 shrink-0">
+<div class="flex items-center justify-between mb-4 px-1">
+<div class="flex items-center gap-2">
+<h3 class="font-headline-md text-headline-md text-[14px] text-on-surface font-semibold">Por Hacer</h3>
+<span class="bg-secondary-container px-2 py-0.5 rounded-full text-label-sm text-on-secondary-container">3</span>
+</div>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors">add</button>
+</div>
+<div class="space-y-3 overflow-y-auto pr-1 scrollbar-hide flex-1">
+<!-- Card 1 -->
+<div class="ticket-card bg-white p-3 rounded-xl custom-shadow border border-outline-variant/30">
+<div class="flex justify-between items-start mb-2">
+<span class="bg-priority-high/10 text-priority-high text-label-sm px-2 py-0.5 rounded-full flex items-center gap-1">
+<span class="w-1.5 h-1.5 bg-priority-high rounded-full"></span> ALTA
+                                </span>
+<span class="text-label-sm text-on-surface-variant font-medium">#MJ-101</span>
+</div>
+<h4 class="font-body-md text-body-md font-semibold mb-1">Implementar Auth Middleware</h4>
+<p class="text-label-sm text-on-surface-variant line-clamp-2 mb-3">Añadir verificación JWT en todas las rutas protegidas del backend Node.</p>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<div class="w-7 h-7 rounded-full bg-primary-fixed flex items-center justify-center text-[10px] font-bold text-on-primary-fixed border-2 border-white" title="Marcos (Tech Lead)">ML</div>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px]">calendar_today</span>
+<span class="text-label-sm">22 Jun</span>
+</div>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="ticket-card bg-white p-3 rounded-xl custom-shadow border border-outline-variant/30">
+<div class="flex justify-between items-start mb-2">
+<span class="bg-priority-medium/10 text-priority-medium text-label-sm px-2 py-0.5 rounded-full flex items-center gap-1">
+<span class="w-1.5 h-1.5 bg-priority-medium rounded-full"></span> MEDIA
+                                </span>
+<span class="text-label-sm text-on-surface-variant font-medium">#MJ-104</span>
+</div>
+<h4 class="font-body-md text-body-md font-semibold mb-1">Testing de Emails</h4>
+<p class="text-label-sm text-on-surface-variant line-clamp-2 mb-3">Validar que Nodemailer envía correctamente los disparadores de asignación.</p>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<div class="w-7 h-7 rounded-full bg-tertiary-fixed flex items-center justify-center text-[10px] font-bold text-on-tertiary-fixed border-2 border-white" title="Sofía (Dev Junior)">SA</div>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px]">calendar_today</span>
+<span class="text-label-sm">24 Jun</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Column: En Progreso -->
+<div class="kanban-column flex flex-col h-full bg-surface-container-low rounded-xl p-3 shrink-0">
+<div class="flex items-center justify-between mb-4 px-1">
+<div class="flex items-center gap-2">
+<h3 class="font-headline-md text-headline-md text-[14px] text-on-surface font-semibold">En Progreso</h3>
+<span class="bg-status-progress/10 px-2 py-0.5 rounded-full text-label-sm text-status-progress">2</span>
+</div>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors">add</button>
+</div>
+<div class="space-y-3 overflow-y-auto pr-1 scrollbar-hide flex-1">
+<!-- Card 3 -->
+<div class="ticket-card bg-white p-3 rounded-xl custom-shadow border-l-4 border-l-status-progress border-outline-variant/30">
+<div class="flex justify-between items-start mb-2">
+<span class="bg-priority-high/10 text-priority-high text-label-sm px-2 py-0.5 rounded-full flex items-center gap-1">
+<span class="w-1.5 h-1.5 bg-priority-high rounded-full"></span> ALTA
+                                </span>
+<span class="text-label-sm text-on-surface-variant font-medium">#MJ-102</span>
+</div>
+<h4 class="font-body-md text-body-md font-semibold mb-1">Diseño de UI (Style Apple)</h4>
+<p class="text-label-sm text-on-surface-variant line-clamp-2 mb-3">Aplicar tokens de diseño: sombras suaves, Inter, bordes 12px.</p>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<div class="w-7 h-7 rounded-full bg-primary-fixed-dim flex items-center justify-center text-[10px] font-bold text-on-primary-fixed-variant border-2 border-white" title="Roberto (PM)">RT</div>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px]">calendar_today</span>
+<span class="text-label-sm">Hoy</span>
+</div>
+</div>
+</div>
+<!-- Card 4 -->
+<div class="ticket-card bg-white p-3 rounded-xl custom-shadow border-l-4 border-l-status-progress border-outline-variant/30">
+<div class="flex justify-between items-start mb-2">
+<span class="bg-priority-low/10 text-priority-low text-label-sm px-2 py-0.5 rounded-full flex items-center gap-1">
+<span class="w-1.5 h-1.5 bg-priority-low rounded-full"></span> BAJA
+                                </span>
+<span class="text-label-sm text-on-surface-variant font-medium">#MJ-105</span>
+</div>
+<h4 class="font-body-md text-body-md font-semibold mb-1">Documentar API Interna</h4>
+<p class="text-label-sm text-on-surface-variant line-clamp-2 mb-3">Generar README para los endpoints de gestión de tickets.</p>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<div class="w-7 h-7 rounded-full bg-secondary-fixed-dim flex items-center justify-center text-[10px] font-bold text-on-secondary-fixed-variant border-2 border-white">AD</div>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px]">calendar_today</span>
+<span class="text-label-sm">28 Jun</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Column: Review -->
+<div class="kanban-column flex flex-col h-full bg-surface-container-low rounded-xl p-3 shrink-0">
+<div class="flex items-center justify-between mb-4 px-1">
+<div class="flex items-center gap-2">
+<h3 class="font-headline-md text-headline-md text-[14px] text-on-surface font-semibold">Review</h3>
+<span class="bg-status-review/10 px-2 py-0.5 rounded-full text-label-sm text-status-review">1</span>
+</div>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors">add</button>
+</div>
+<div class="space-y-3 overflow-y-auto pr-1 scrollbar-hide flex-1">
+<!-- Card 5 -->
+<div class="ticket-card bg-white p-3 rounded-xl custom-shadow border-l-4 border-l-status-review border-outline-variant/30">
+<div class="flex justify-between items-start mb-2">
+<span class="bg-priority-medium/10 text-priority-medium text-label-sm px-2 py-0.5 rounded-full flex items-center gap-1">
+<span class="w-1.5 h-1.5 bg-priority-medium rounded-full"></span> MEDIA
+                                </span>
+<span class="text-label-sm text-on-surface-variant font-medium">#MJ-103</span>
+</div>
+<h4 class="font-body-md text-body-md font-semibold mb-1">Métricas de Equipo</h4>
+<p class="text-label-sm text-on-surface-variant line-clamp-2 mb-3">Revisión del cálculo de tickets cerrados por mes para el dashboard.</p>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<img class="w-7 h-7 rounded-full border-2 border-white" data-alt="Small circular avatar of a professional product owner, designed in a clean minimalist high-key style with Apple aesthetics. Simple lines, neutral professional background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBr6-eowgohICz9IKMlmCB6XAft8OMio13dxCBDYvtjEcwNL9V9NiWTjZ9uWsaYF5qSeHtBCV8bGIoUt-T5rx6927xUQ3Nx9FluSPpFZhxynSnuZBmI2rwAOj3q5Z_uMvdcea3b0mkGZ6zkO5rZXftEFxEWpQ6PjaKAsPWyD0tIK8srnb3YTpnFvhSjZ3RrwGy4oDk9_bdNVGXi7Jrp-Km70LGdDMFYJTKPqGcBpSZR1dCeUZ6Rr1WH-NzmM-UdWLDjNgXNHWpLJxI"/>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px]">calendar_today</span>
+<span class="text-label-sm">Ayer</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Column: Listo -->
+<div class="kanban-column flex flex-col h-full bg-surface-container-low rounded-xl p-3 shrink-0">
+<div class="flex items-center justify-between mb-4 px-1">
+<div class="flex items-center gap-2">
+<h3 class="font-headline-md text-headline-md text-[14px] text-on-surface font-semibold">Listo</h3>
+<span class="bg-status-done/10 px-2 py-0.5 rounded-full text-label-sm text-status-done">2</span>
+</div>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors">add</button>
+</div>
+<div class="space-y-3 overflow-y-auto pr-1 scrollbar-hide flex-1">
+<!-- Card 6 -->
+<div class="ticket-card bg-surface/50 p-3 rounded-xl border border-outline-variant/30 opacity-70">
+<div class="flex justify-between items-start mb-2">
+<span class="bg-status-done/10 text-status-done text-label-sm px-2 py-0.5 rounded-full flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] font-variation-settings: 'FILL' 1;">check_circle</span> LISTO
+                                </span>
+<span class="text-label-sm text-on-surface-variant font-medium">#MJ-098</span>
+</div>
+<h4 class="font-body-md text-body-md font-semibold mb-1 line-through text-on-surface-variant">Setup de Base de Datos</h4>
+<p class="text-label-sm text-on-surface-variant line-clamp-2 mb-3">Configuración de PostgreSQL con Prisma ORM en staging.</p>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<div class="w-7 h-7 rounded-full bg-primary-fixed flex items-center justify-center text-[10px] font-bold text-on-primary-fixed border-2 border-white">ML</div>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="text-label-sm">15 Jun</span>
+</div>
+</div>
+</div>
+<!-- Card 7 -->
+<div class="ticket-card bg-surface/50 p-3 rounded-xl border border-outline-variant/30 opacity-70">
+<div class="flex justify-between items-start mb-2">
+<span class="bg-status-done/10 text-status-done text-label-sm px-2 py-0.5 rounded-full flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] font-variation-settings: 'FILL' 1;">check_circle</span> LISTO
+                                </span>
+<span class="text-label-sm text-on-surface-variant font-medium">#MJ-095</span>
+</div>
+<h4 class="font-body-md text-body-md font-semibold mb-1 line-through text-on-surface-variant">Kick-off del Proyecto</h4>
+<p class="text-label-sm text-on-surface-variant line-clamp-2 mb-3">Reunión inicial con todos los stakeholders para definir el PRD v1.</p>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<img class="w-7 h-7 rounded-full border-2 border-white" data-alt="Portrait avatar of a manager in a clean minimalist office lighting environment, high key palette, Apple design aesthetics. Crisp details and soft shadows." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBxa9MvTS0sC-ujtHSIEw0VhwjZMm_k880LVs-_wnpjzHmJlplX1ZkBClIhCaNzMNXScX3BSYGH8OwAfAdo95PW4TURbdZot8yF9oBLqVO2SoE8clT3T_4-DVTkVcxE6B4mDVqNsFO65oWKnCjlnxwR_wSRhELTMmfBiSen6yh443oLolxc_gK5MpRuZWTTllaKdpzlfX2iNzKaUPyDPUi8aMVh-rdY24FYnD56KH5ieTL6f18PrUpa_uVNqC3ydX23rLM-crU3vok"/>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="text-label-sm">14 Jun</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Floating Action Button for Mobile -->
+<button class="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-primary text-white rounded-full shadow-lg flex items-center justify-center active:scale-90 transition-transform">
+<span class="material-symbols-outlined text-3xl">add</span>
+</button>
+</main>
+<!-- Contextual FAB (Shared Component Strategy) - suppressed for "Board" logic as it is within TopNavBar -->
+<script>
+        // Micro-interactions
+        document.querySelectorAll('.ticket-card').forEach(card => {
+            card.addEventListener('mouseenter', () => {
+                card.style.transform = 'translateY(-2px) scale(1.01)';
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'translateY(0) scale(1)';
+            });
+        });
+
+        // Simple Search Filter Simulation
+        const searchInput = document.querySelector('input[type="text"]');
+        searchInput.addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            document.querySelectorAll('.ticket-card').forEach(card => {
+                const title = card.querySelector('h4').textContent.toLowerCase();
+                const desc = card.querySelector('p').textContent.toLowerCase();
+                if (title.includes(term) || desc.includes(term)) {
+                    card.classList.remove('hidden');
+                } else {
+                    card.classList.add('hidden');
+                }
+            });
+        });
+    </script>
+</body></html>

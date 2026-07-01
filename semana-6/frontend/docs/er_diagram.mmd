@@ -1,0 +1,49 @@
+erDiagram
+
+    USUARIO {
+        uuid    id            PK  "Identificador único"
+        string  nombre
+        string  email         UK  "Único en el sistema"
+        string  password_hash
+        enum    rol               "admin | user"
+        enum    tema              "light | dark (default: light)"
+        boolean activo            "default: true"
+        timestamp creado_en
+    }
+
+    TICKET {
+        uuid      id            PK  "Identificador único"
+        string    titulo            "Requerido, máx. 200 chars"
+        text      descripcion       "Opcional"
+        enum      estado            "por_hacer | en_progreso | review | listo"
+        enum      prioridad         "alta | media | baja (default: media)"
+        uuid      creado_por    FK  "→ USUARIO (requerido)"
+        uuid      asignado_a    FK  "→ USUARIO (nullable)"
+        date      fecha_vcto        "Opcional"
+        string[]  etiquetas         "Texto libre, máx. 5 por ticket"
+        boolean   archivado         "default: false (soft-delete)"
+        timestamp archivado_en      "nullable"
+        timestamp creado_en
+        timestamp actualizado_en
+        integer   version           "Control de concurrencia optimista"
+    }
+
+    COMENTARIO {
+        uuid      id        PK  "Identificador único"
+        uuid      ticket_id FK  "→ TICKET (requerido)"
+        uuid      autor_id  FK  "→ USUARIO (requerido)"
+        text      cuerpo        "Requerido, máx. 2000 chars"
+        timestamp creado_en
+    }
+
+    %% Un usuario crea uno o muchos tickets (creado_por — requerido)
+    USUARIO ||--o{ TICKET : "crea"
+
+    %% Un usuario puede ser asignado a cero o muchos tickets (asignado_a — nullable)
+    USUARIO |o--o{ TICKET : "es asignado a"
+
+    %% Un ticket contiene cero o muchos comentarios
+    TICKET ||--o{ COMENTARIO : "contiene"
+
+    %% Un usuario escribe cero o muchos comentarios
+    USUARIO ||--o{ COMENTARIO : "escribe"
