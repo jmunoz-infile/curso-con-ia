@@ -1,0 +1,444 @@
+---
+# Database Schema — Mini-Jira
+# Generado a partir del contrato de tipos del frontend (semana-5/frontend/src/types/index.ts)
+# y de Docs/api-contracts.md. No existe backend implementado todavía: este archivo es el
+# esquema de referencia a implementar.
+
+schema_version: 1
+database: postgresql
+
+conventions:
+  id_strategy: "uuid v4, generado en aplicación o vía gen_random_uuid()"
+  timestamps: "timestamptz, UTC"
+  soft_delete: "Por defecto NO hay soft-delete salvo que se indique explícitamente en la entidad (ver notes). Los borrados lógicos usan un flag de estado (is_active, status) en vez de deleted_at."
+
+entities:
+
+  - table: users
+    description: Cuenta de usuario y su rol dentro de un equipo.
+    columns:
+      - name: id
+        type: uuid
+        constraints: [primary_key, not_null, default=gen_random_uuid()]
+      - name: email
+        type: varchar(255)
+        constraints: [not_null, unique]
+      - name: password_hash
+        type: varchar(255)
+        constraints: [not_null]
+        notes: "Nunca expuesto en API; no existe en el tipo User del frontend."
+      - name: full_name
+        type: varchar(100)
+        constraints: [not_null]
+      - name: avatar_url
+        type: varchar(500)
+        constraints: [nullable]
+      - name: role
+        type: enum(admin, project_manager, developer, viewer)
+        constraints: [not_null, default=developer]
+      - name: team_id
+        type: uuid
+        constraints: [nullable]
+        foreign_key:
+          references: teams.id
+          on_delete: SET NULL
+        notes: "Tipado como string no-nulo en el frontend, pero modelado nullable en BD para romper el ciclo de creación equipo↔usuario y permitir usuarios sin equipo."
+      - name: is_active
+        type: boolean
+        constraints: [not_null, default=true]
+        notes: "Soft-delete: desactivar en vez de borrar para preservar integridad referencial (tasks.created_by, comments.author_id, audit_logs.changed_by)."
+      - name: created_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+      - name: updated_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+    indexes:
+      - name: idx_users_email
+        columns: [email]
+        unique: true
+      - name: idx_users_team_id
+        columns: [team_id]
+    business_notes:
+      - "Borrado: nunca DELETE físico; se marca is_active=false (soft-delete) para no romper FKs históricas de auditoría/comentarios."
+      - "email es inmutable de facto en el flujo actual (no hay endpoint de cambio de email en el contrato)."
+
+  - table: teams
+    description: Agrupación de usuarios propietaria de proyectos.
+    columns:
+      - name: id
+        type: uuid
+        constraints: [primary_key, not_null, default=gen_random_uuid()]
+      - name: name
+        type: varchar(100)
+        constraints: [not_null]
+      - name: description
+        type: text
+        constraints: [nullable]
+      - name: created_by
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: users.id
+          on_delete: SET NULL
+        notes: "Inmutable tras creación (no hay endpoint para transferir ownership del equipo en el contrato actual)."
+      - name: created_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+      - name: updated_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+    indexes:
+      - name: idx_teams_created_by
+        columns: [created_by]
+    business_notes:
+      - "Team.members (string[]) del frontend es derivado, NO una columna ni tabla: se calcula con SELECT id FROM users WHERE team_id = :team_id AND is_active. No persistir como array para evitar desincronización con users.team_id."
+      - "Sin soft-delete propio; archivar un equipo implica archivar sus proyectos (ver projects.status)."
+
+  - table: projects
+    description: Proyecto Kanban dentro de un equipo.
+    columns:
+      - name: id
+        type: uuid
+        constraints: [primary_key, not_null, default=gen_random_uuid()]
+      - name: name
+        type: varchar(100)
+        constraints: [not_null]
+      - name: description
+        type: varchar(500)
+        constraints: [not_null, default='']
+      - name: created_by
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: users.id
+          on_delete: SET NULL
+        notes: "Inmutable tras creación."
+      - name: team_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: teams.id
+          on_delete: CASCADE
+      - name: status
+        type: enum(active, archived)
+        constraints: [not_null, default=active]
+        notes: "Mecanismo de soft-delete del proyecto: 'archived' oculta el proyecto de los listados activos sin borrar tasks/sprints/tags asociados."
+      - name: created_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+      - name: updated_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+    indexes:
+      - name: idx_projects_team_id
+        columns: [team_id]
+      - name: idx_projects_status
+        columns: [status]
+      - name: idx_projects_created_by
+        columns: [created_by]
+    business_notes:
+      - "Borrado lógico vía status=archived, nunca DELETE físico (cascada de borrado destruiría historial de tasks/audit_logs)."
+
+  - table: sprints
+    description: Periodo de trabajo acotado dentro de un proyecto.
+    columns:
+      - name: id
+        type: uuid
+        constraints: [primary_key, not_null, default=gen_random_uuid()]
+      - name: name
+        type: varchar(100)
+        constraints: [not_null]
+      - name: project_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: projects.id
+          on_delete: CASCADE
+      - name: start_date
+        type: date
+        constraints: [not_null]
+      - name: end_date
+        type: date
+        constraints: [not_null, check="end_date > start_date"]
+      - name: status
+        type: enum(planned, active, completed)
+        constraints: [not_null, default=planned]
+        notes: "Transición unidireccional esperada: planned → active → completed."
+      - name: created_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+      - name: updated_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+    indexes:
+      - name: idx_sprints_project_id
+        columns: [project_id]
+      - name: idx_sprints_project_status
+        columns: [project_id, status]
+        notes: "Soporta la consulta de 'sprint activo' por proyecto usada en el Dashboard."
+    business_notes:
+      - "Regla de negocio sugerida (no enforced por tipo en frontend): un proyecto debería tener a lo sumo un sprint con status='active' a la vez; validar a nivel de aplicación o índice único parcial (UNIQUE (project_id) WHERE status='active')."
+      - "Sin soft-delete: los sprints completados se conservan como historial; no se prevé borrado."
+
+  - table: tags
+    description: Etiqueta reutilizable dentro del catálogo de un proyecto.
+    columns:
+      - name: id
+        type: uuid
+        constraints: [primary_key, not_null, default=gen_random_uuid()]
+      - name: name
+        type: varchar(50)
+        constraints: [not_null]
+      - name: color
+        type: varchar(7)
+        constraints: [not_null]
+        notes: "Formato hex (#RRGGBB), validado en aplicación."
+      - name: project_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: projects.id
+          on_delete: CASCADE
+      - name: created_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+    indexes:
+      - name: idx_tags_project_id
+        columns: [project_id]
+      - name: uq_tags_project_name
+        columns: [project_id, name]
+        unique: true
+        notes: "Evita tags duplicados (mismo nombre) dentro del mismo proyecto."
+    business_notes:
+      - "Catálogo cerrado por proyecto: task_tags.tag_id debe pertenecer al mismo project_id que la task que lo referencia (validar en aplicación, no expresable como FK simple)."
+
+  - table: tasks
+    description: Unidad de trabajo Kanban; puede tener subtasks vía parent_task_id.
+    columns:
+      - name: id
+        type: uuid
+        constraints: [primary_key, not_null, default=gen_random_uuid()]
+      - name: title
+        type: varchar(200)
+        constraints: [not_null]
+      - name: description
+        type: varchar(2000)
+        constraints: [not_null, default='']
+      - name: project_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: projects.id
+          on_delete: CASCADE
+        notes: "Inmutable tras creación (mover una task entre proyectos no está soportado en el contrato)."
+      - name: sprint_id
+        type: uuid
+        constraints: [nullable]
+        foreign_key:
+          references: sprints.id
+          on_delete: SET NULL
+      - name: status
+        type: enum(todo, in_progress, in_review, done)
+        constraints: [not_null, default=todo]
+        notes: "Mutado por drag&drop en KanbanBoard (PATCH /tasks/{id}); cada cambio debería generar un audit_logs con action='moved'."
+      - name: priority
+        type: enum(low, medium, high, critical)
+        constraints: [not_null, default=medium]
+      - name: assigned_to
+        type: uuid
+        constraints: [nullable]
+        foreign_key:
+          references: users.id
+          on_delete: SET NULL
+      - name: created_by
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: users.id
+          on_delete: SET NULL
+        notes: "Inmutable tras creación."
+      - name: parent_task_id
+        type: uuid
+        constraints: [nullable]
+        foreign_key:
+          references: tasks.id
+          on_delete: SET NULL
+        notes: "Auto-referencia para subtasks; SET NULL (no CASCADE) para no borrar subtasks en cascada al eliminar el padre."
+      - name: due_date
+        type: date
+        constraints: [nullable]
+      - name: order
+        type: integer
+        constraints: [not_null, default=0]
+        notes: "Posición dentro de la columna Kanban (status); recalculado automáticamente en cada reorder/drag&drop, no editable directamente por el usuario."
+      - name: created_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+      - name: updated_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+    indexes:
+      - name: idx_tasks_project_id
+        columns: [project_id]
+      - name: idx_tasks_sprint_id
+        columns: [sprint_id]
+      - name: idx_tasks_assigned_to
+        columns: [assigned_to]
+      - name: idx_tasks_parent_task_id
+        columns: [parent_task_id]
+      - name: idx_tasks_project_status_order
+        columns: [project_id, status, order]
+        notes: "Cubre la query principal del Kanban: tareas de un proyecto agrupadas por columna y ordenadas."
+    business_notes:
+      - "Sin soft-delete: DELETE /tasks/{id} es borrado físico según el contrato (con confirm en UI); el historial queda en audit_logs."
+      - "project_id y created_by son inmutables; status, priority, assigned_to, sprint_id, order son mutables vía PATCH."
+
+  - table: task_tags
+    description: Relación muchos-a-muchos entre tasks y tags.
+    columns:
+      - name: task_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: tasks.id
+          on_delete: CASCADE
+      - name: tag_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: tags.id
+          on_delete: CASCADE
+    primary_key: [task_id, tag_id]
+    indexes:
+      - name: idx_task_tags_tag_id
+        columns: [tag_id]
+        notes: "Soporta filtrado por tag (filterSlice.tags) sin escanear por task_id."
+    business_notes:
+      - "Tabla puente sin timestamps propios: la relación no tiene historia, solo existencia."
+      - "Integridad cross-tabla: tag_id.project_id debe coincidir con task_id.project_id (validar en aplicación)."
+
+  - table: comments
+    description: Comentario sobre una task.
+    columns:
+      - name: id
+        type: uuid
+        constraints: [primary_key, not_null, default=gen_random_uuid()]
+      - name: task_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: tasks.id
+          on_delete: CASCADE
+      - name: author_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: users.id
+          on_delete: SET NULL
+        notes: "Inmutable tras creación."
+      - name: content
+        type: varchar(2000)
+        constraints: [not_null]
+      - name: likes_count
+        type: integer
+        constraints: [not_null, default=0]
+        notes: "Contador denormalizado para lectura rápida; la fuente de verdad es comment_likes. Mantener sincronizado con trigger o en la misma transacción de POST/DELETE /comments/{id}/like."
+      - name: created_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+        notes: "Inmutable."
+      - name: updated_at
+        type: timestamptz
+        constraints: [nullable]
+        notes: "NULL mientras no se edite el contenido; solo content es editable, task_id y author_id son inmutables."
+    indexes:
+      - name: idx_comments_task_id
+        columns: [task_id]
+      - name: idx_comments_author_id
+        columns: [author_id]
+    business_notes:
+      - "Sin soft-delete explícito en el contrato actual; un DELETE de comentario es físico (no hay endpoint DELETE listado en api-contracts.md, pendiente de definir)."
+
+  - table: comment_likes
+    description: Like de un usuario sobre un comentario (fuente de verdad de likes_count / user_liked).
+    columns:
+      - name: comment_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: comments.id
+          on_delete: CASCADE
+      - name: user_id
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: users.id
+          on_delete: CASCADE
+      - name: created_at
+        type: timestamptz
+        constraints: [not_null, default=now()]
+    primary_key: [comment_id, user_id]
+    notes: "La PK compuesta impide que un usuario dé like más de una vez al mismo comentario (idempotencia de POST /comments/{id}/like)."
+    indexes:
+      - name: idx_comment_likes_user_id
+        columns: [user_id]
+    business_notes:
+      - "user_liked en la respuesta de Comment se calcula con EXISTS(SELECT 1 FROM comment_likes WHERE comment_id=... AND user_id=:current_user)."
+
+  - table: audit_logs
+    description: Bitácora de cambios sobre entidades auditables (task, project, sprint, comment).
+    columns:
+      - name: id
+        type: uuid
+        constraints: [primary_key, not_null, default=gen_random_uuid()]
+      - name: entity_type
+        type: enum(task, project, sprint, comment)
+        constraints: [not_null]
+      - name: entity_id
+        type: uuid
+        constraints: [not_null]
+        notes: "Referencia polimórfica (entity_type + entity_id); no se modela como FK real porque apunta a tablas distintas según entity_type."
+      - name: action
+        type: enum(created, updated, deleted, moved)
+        constraints: [not_null]
+      - name: changed_by
+        type: uuid
+        constraints: [not_null]
+        foreign_key:
+          references: users.id
+          on_delete: SET NULL
+      - name: changes
+        type: jsonb
+        constraints: [not_null]
+        notes: "Forma: { <campo>: { old_value, new_value } }, según AuditLog.changes del frontend."
+      - name: timestamp
+        type: timestamptz
+        constraints: [not_null, default=now()]
+    indexes:
+      - name: idx_audit_logs_entity
+        columns: [entity_type, entity_id]
+        notes: "Cubre el filtro GET /audit-logs?entity_type=&entity_id=."
+      - name: idx_audit_logs_changed_by
+        columns: [changed_by]
+      - name: idx_audit_logs_timestamp
+        columns: [timestamp]
+    business_notes:
+      - "Tabla append-only / inmutable: solo INSERT, nunca UPDATE ni DELETE. Es el registro de auditoría, su integridad depende de no ser modificable."
+      - "Sin FK física a la entidad auditada porque entity_id puede sobrevivir o no al borrado de la entidad original (ej.: deleted de una task no debe perder su rastro de auditoría); por eso no usa CASCADE."
+
+relationships_summary:
+  - "teams 1—N projects (team_id)"
+  - "teams 1—N users (team_id), Team.members del frontend es una vista derivada de esta relación"
+  - "projects 1—N sprints (project_id)"
+  - "projects 1—N tags (project_id)"
+  - "projects 1—N tasks (project_id)"
+  - "sprints 1—N tasks (sprint_id, nullable)"
+  - "tasks 1—N tasks (parent_task_id, subtasks, nullable)"
+  - "tasks N—M tags vía task_tags"
+  - "tasks 1—N comments (task_id)"
+  - "comments N—M users vía comment_likes (likes)"
+  - "users 1—N tasks (assigned_to, created_by), 1—N comments (author_id), 1—N audit_logs (changed_by)"
+
+out_of_scope:
+  - "Tabla de refresh tokens (/auth/refresh, /auth/logout server-side): mencionada en api-contracts.md pero sin tipo asociado en src/types/index.ts; no se modela aquí para no inventar estructura no especificada en el contrato del frontend."
