@@ -1,8 +1,8 @@
 import React from 'react';
 import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { useDispatch, useSelector } from 'react-redux';
-import { Header } from '@/components/common/Header';
-import { Sidebar } from '@/components/common/Sidebar';
+import { Header, Sidebar } from '@/components/common';
+import { DRAWER_WIDTH } from '@/components/common/Sidebar';
 import { toggleSidebar } from '@/store/slices/uiSlice';
 import type { RootState } from '@/store';
 
@@ -32,7 +32,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       <Sidebar open={sidebarOpen && isMobile} onClose={handleSidebarClose} />
 
       {/* Desktop Sidebar Space */}
-      {!isMobile && <Box sx={{ width: 260 }} />}
+      {!isMobile && <Box sx={{ width: DRAWER_WIDTH }} />}
 
       {/* Main Content */}
       <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
@@ -42,7 +42,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           component="main"
           sx={{
             flex: 1,
-            p: { xs: 2, sm: 3 },
+            p: { xs: '16px', md: '24px', lg: '40px' },
             backgroundColor: 'background.default',
             overflowY: 'auto',
           }}

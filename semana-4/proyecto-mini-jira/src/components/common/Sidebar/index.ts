@@ -1,1 +1,1 @@
-export { Sidebar } from './Sidebar';
+export { Sidebar, DRAWER_WIDTH } from './Sidebar';

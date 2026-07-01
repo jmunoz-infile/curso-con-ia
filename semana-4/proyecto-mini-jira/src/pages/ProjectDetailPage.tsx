@@ -52,8 +52,8 @@ const ProjectDetailPage: React.FC = () => {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
 
-  const handleTaskClick = () => {
-    // Mock: encontrar tarea (en producción vendría de la API)
+  const handleTaskClick = (taskId: string) => {
+    setSelectedTask({ id: taskId } as Task);
     setTaskModalOpen(true);
   };
 

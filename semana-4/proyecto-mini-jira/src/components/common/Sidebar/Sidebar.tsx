@@ -20,7 +20,7 @@ import {
 } from '@mui/icons-material';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-const DRAWER_WIDTH = 260;
+export const DRAWER_WIDTH = 260;
 
 const menuItems = [
   { label: 'Dashboard', icon: DashboardIcon, path: '/' },
@@ -50,7 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
   const drawerContent = (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <Box sx={{ p: 2 }}>
-        <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
+        <Typography variant="h2" sx={{ fontWeight: 600, fontSize: '1.25rem' }}>
           Mini-Jira
         </Typography>
       </Box>
@@ -68,11 +68,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
                 selected={isActive}
                 onClick={() => handleNavigation(item.path)}
                 sx={{
-                  '&.Mui-selected': {
-                    backgroundColor: 'primary.light',
-                    '&:hover': {
-                      backgroundColor: 'primary.light',
-                    },
+                  borderLeft: isActive ? '3px solid' : '3px solid transparent',
+                  borderColor: 'primary.main',
+                  backgroundColor: isActive ? 'rgba(0, 88, 188, 0.08)' : 'transparent',
+                  paddingLeft: isActive ? 'calc(1rem - 3px)' : '1rem',
+                  color: isActive ? 'primary.main' : 'text.primary',
+                  '&:hover': {
+                    backgroundColor: 'rgba(0, 88, 188, 0.04)',
+                  },
+                  '& .MuiListItemIcon-root': {
+                    color: isActive ? 'primary.main' : 'inherit',
                   },
                 }}
               >

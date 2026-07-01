@@ -7,6 +7,8 @@ import {
   CardContent,
   CardActions,
   Button,
+  useTheme,
+  Skeleton,
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -69,40 +71,87 @@ const mockStats = [
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const theme = useTheme();
   const { user } = useAuth();
 
   return (
     <MainLayout>
       {/* Welcome Section */}
       <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 1 }}>
+        <Typography
+          sx={{
+            fontSize: '2.25rem',
+            fontWeight: 700,
+            letterSpacing: '-0.02em',
+            mb: 1,
+            color: 'text.primary',
+          }}
+        >
           ¡Bienvenido, {user?.full_name?.split(' ')[0]}!
         </Typography>
-        <Typography variant="body2" color="textSecondary">
+        <Typography variant="body2" color="text.secondary">
           Resumen de tu actividad reciente
         </Typography>
       </Box>
 
       {/* Stats Grid */}
-      <Grid container spacing={2} sx={{ mb: 4 }}>
+      <Grid container spacing={3} sx={{ mb: 4 }}>
         {mockStats.map((stat) => {
           const Icon = stat.icon;
+          const colorMap: Record<string, string> = {
+            primary: theme.palette.primary.main,
+            info: theme.palette.info.main,
+            success: theme.palette.success.main,
+            warning: theme.palette.warning.main,
+          };
+          const colorValue = colorMap[stat.color] || theme.palette.primary.main;
           return (
             <Grid item xs={12} sm={6} md={3} key={stat.label}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent>
+              <Card
+                sx={{
+                  height: '100%',
+                  backgroundColor: theme.palette.background.paper,
+                  border: `1px solid ${theme.palette.divider}`,
+                  boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)',
+                  '&:hover': {
+                    boxShadow: '0 4px 12px 0 rgba(0, 0, 0, 0.08)',
+                  },
+                }}
+              >
+                <CardContent sx={{ p: 3 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Icon
+                    <Box
                       sx={{
-                        fontSize: 40,
-                        color: `${stat.color}.main`,
+                        width: 56,
+                        height: 56,
+                        borderRadius: '50%',
+                        backgroundColor: `${colorValue}15`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}
-                    />
+                    >
+                      <Icon sx={{ fontSize: 32, color: colorValue }} />
+                    </Box>
                     <Box>
-                      <Typography color="textSecondary" variant="body2">
+                      <Typography
+                        sx={{
+                          fontSize: '0.75rem',
+                          fontWeight: 500,
+                          letterSpacing: '0.05em',
+                          color: 'text.secondary',
+                          mb: 0.5,
+                        }}
+                      >
                         {stat.label}
                       </Typography>
-                      <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
+                      <Typography
+                        sx={{
+                          fontSize: '1.75rem',
+                          fontWeight: 600,
+                          color: 'text.primary',
+                        }}
+                      >
                         {stat.value}
                       </Typography>
                     </Box>
@@ -115,16 +164,22 @@ const DashboardPage: React.FC = () => {
       </Grid>
 
       {/* Projects Section */}
-      <Box sx={{ mb: 3 }}>
+      <Box sx={{ mb: 4 }}>
         <Box
           sx={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            mb: 2,
+            mb: 3,
           }}
         >
-          <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
+          <Typography
+            sx={{
+              fontSize: '1.25rem',
+              fontWeight: 600,
+              color: 'text.primary',
+            }}
+          >
             Tus Proyectos
           </Typography>
           <Button variant="contained" onClick={() => navigate('/projects')}>
@@ -132,42 +187,91 @@ const DashboardPage: React.FC = () => {
           </Button>
         </Box>
 
-        <Grid container spacing={2}>
-          {mockProjects.map((project) => (
-            <Grid item xs={12} sm={6} md={4} key={project.id}>
-              <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-                <CardContent sx={{ flex: 1 }}>
-                  <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
-                    {project.name}
-                  </Typography>
-                  <Typography variant="body2" color="textSecondary">
-                    {project.description}
-                  </Typography>
-                </CardContent>
-                <CardActions>
-                  <Button
-                    size="small"
-                    onClick={() => navigate(`/projects/${project.id}`)}
-                  >
-                    Abrir Proyecto
-                  </Button>
-                </CardActions>
-              </Card>
-            </Grid>
-          ))}
+        <Grid container spacing={3}>
+          {mockProjects.map((project, idx) => {
+            const priorityColors = [theme.palette.error.main, theme.palette.warning.main, theme.palette.info.main];
+            const priorityColor = priorityColors[idx % priorityColors.length];
+            return (
+              <Grid item xs={12} sm={6} md={4} key={project.id}>
+                <Card
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    borderLeft: `4px solid ${priorityColor}`,
+                    backgroundColor: theme.palette.background.paper,
+                    border: `1px solid ${theme.palette.divider}`,
+                    borderLeftColor: priorityColor,
+                    transition: 'all 0.2s ease-in-out',
+                    '&:hover': {
+                      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
+                      transform: 'translateY(-2px)',
+                    },
+                  }}
+                >
+                  <CardContent sx={{ flex: 1, p: 3 }}>
+                    <Typography
+                      sx={{
+                        fontWeight: 600,
+                        fontSize: '1rem',
+                        mb: 1,
+                        color: 'text.primary',
+                      }}
+                    >
+                      {project.name}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {project.description}
+                    </Typography>
+                  </CardContent>
+                  <CardActions sx={{ p: 2, pt: 0 }}>
+                    <Button
+                      size="small"
+                      onClick={() => navigate(`/projects/${project.id}`)}
+                      sx={{ textTransform: 'none', fontWeight: 500 }}
+                    >
+                      Abrir Proyecto
+                    </Button>
+                  </CardActions>
+                </Card>
+              </Grid>
+            );
+          })}
         </Grid>
       </Box>
 
       {/* Recent Activity Section */}
       <Box>
-        <Typography variant="h5" sx={{ fontWeight: 'bold', mb: 2 }}>
+        <Typography
+          sx={{
+            fontSize: '1.25rem',
+            fontWeight: 600,
+            color: 'text.primary',
+            mb: 3,
+          }}
+        >
           Actividad Reciente
         </Typography>
-        <Card>
-          <CardContent>
-            <Typography color="textSecondary">
-              Aún no hay actividad reciente
-            </Typography>
+        <Card
+          sx={{
+            backgroundColor: theme.palette.background.paper,
+            border: `1px solid ${theme.palette.divider}`,
+            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)',
+          }}
+        >
+          <CardContent sx={{ p: 3 }}>
+            {/* Skeleton loaders for activity items */}
+            {[1, 2, 3].map((item) => (
+              <Box key={item} sx={{ mb: item < 3 ? 2 : 0 }}>
+                <Box sx={{ display: 'flex', gap: 2, mb: 1 }}>
+                  <Skeleton variant="circular" width={40} height={40} />
+                  <Box sx={{ flex: 1 }}>
+                    <Skeleton variant="text" width="70%" />
+                    <Skeleton variant="text" width="40%" />
+                  </Box>
+                </Box>
+              </Box>
+            ))}
           </CardContent>
         </Card>
       </Box>

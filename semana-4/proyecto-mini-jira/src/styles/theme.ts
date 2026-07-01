@@ -3,53 +3,97 @@ import { createTheme } from '@mui/material/styles';
 export const theme = createTheme({
   palette: {
     primary: {
-      main: '#1976d2',
-      light: '#42a5f5',
-      dark: '#1565c0',
+      main: '#0058bc',
+      light: '#adc6ff',
+      dark: '#004493',
+      contrastText: '#ffffff',
     },
     secondary: {
-      main: '#dc004e',
-      light: '#f05545',
-      dark: '#9a0036',
+      main: '#5e5e61',
+      light: '#e1dfe2',
+      dark: '#464649',
     },
     success: {
-      main: '#2e7d32',
+      main: '#10B981',
     },
     warning: {
-      main: '#f57c00',
+      main: '#F59E0B',
     },
     error: {
-      main: '#d32f2f',
+      main: '#ba1a1a',
     },
     info: {
-      main: '#0288d1',
+      main: '#007AFF',
     },
     background: {
-      default: '#fafafa',
+      default: '#F9FAFB',
       paper: '#ffffff',
     },
+    text: {
+      primary: '#1b1b1d',
+      secondary: '#414755',
+    },
+    divider: '#E5E7EB',
   },
   typography: {
-    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
+    fontFamily: '"Inter", "Helvetica", "Arial", sans-serif',
     h1: {
-      fontSize: '2.5rem',
-      fontWeight: 600,
+      fontSize: '2.25rem',
+      fontWeight: 700,
+      letterSpacing: '-0.02em',
+      lineHeight: 1.22,
     },
     h2: {
-      fontSize: '2rem',
-      fontWeight: 600,
-    },
-    h3: {
       fontSize: '1.75rem',
       fontWeight: 600,
+      letterSpacing: '-0.01em',
+      lineHeight: 1.21,
+    },
+    h3: {
+      fontSize: '1.25rem',
+      fontWeight: 600,
+      lineHeight: 1.4,
+    },
+    h4: {
+      fontSize: '1rem',
+      fontWeight: 600,
+      lineHeight: 1.5,
+    },
+    h5: {
+      fontSize: '0.875rem',
+      fontWeight: 600,
+      lineHeight: 1.57,
+    },
+    h6: {
+      fontSize: '0.75rem',
+      fontWeight: 500,
+      lineHeight: 1.33,
+      letterSpacing: '0.05em',
     },
     body1: {
       fontSize: '1rem',
+      fontWeight: 400,
       lineHeight: 1.5,
     },
     body2: {
       fontSize: '0.875rem',
+      fontWeight: 400,
       lineHeight: 1.43,
+    },
+    caption: {
+      fontSize: '0.75rem',
+      fontWeight: 400,
+      lineHeight: 1.33,
+    },
+    subtitle1: {
+      fontSize: '1rem',
+      fontWeight: 500,
+      lineHeight: 1.5,
+    },
+    subtitle2: {
+      fontSize: '0.875rem',
+      fontWeight: 500,
+      lineHeight: 1.57,
     },
   },
   shape: {
@@ -59,17 +103,25 @@ export const theme = createTheme({
     MuiButton: {
       styleOverrides: {
         root: {
-          textTransform: 'none',
+          textTransform: 'capitalize',
           fontWeight: 500,
-          borderRadius: 6,
+          borderRadius: '0.5rem',
+        },
+        contained: {
+          boxShadow: 'none',
+          '&:hover': {
+            boxShadow: '0 4px 12px rgba(0, 88, 188, 0.15)',
+          },
         },
       },
     },
     MuiCard: {
       styleOverrides: {
         root: {
-          borderRadius: 8,
-          boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.12)',
+          borderRadius: '1.5rem',
+          border: '1px solid #E5E7EB',
+          boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)',
+          backgroundColor: '#ffffff',
         },
       },
     },
@@ -77,7 +129,35 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           '& .MuiOutlinedInput-root': {
-            borderRadius: 6,
+            borderRadius: '0.5rem',
+            '&.Mui-focused fieldset': {
+              borderColor: '#0058bc',
+              boxShadow: '0 0 0 2px rgba(0, 88, 188, 0.2)',
+            },
+          },
+        },
+      },
+    },
+    MuiChip: {
+      styleOverrides: {
+        root: {
+          borderRadius: '9999px',
+          fontWeight: 500,
+        },
+      },
+    },
+    MuiAppBar: {
+      styleOverrides: {
+        root: {
+          boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)',
+        },
+      },
+    },
+    MuiDrawer: {
+      styleOverrides: {
+        root: {
+          '& .MuiDrawer-paper': {
+            borderRight: '1px solid #E5E7EB',
           },
         },
       },

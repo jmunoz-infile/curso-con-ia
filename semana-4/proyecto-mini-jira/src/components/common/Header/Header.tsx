@@ -8,6 +8,7 @@ import {
   MenuItem,
   Badge,
   Typography,
+  useTheme,
 } from '@mui/material';
 import {
   Menu as MenuIcon,
@@ -17,6 +18,8 @@ import {
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import { Avatar } from '../Avatar';
 
 interface HeaderProps {
@@ -25,8 +28,10 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const navigate = useNavigate();
+  const theme = useTheme();
   const { user, logout } = useAuth();
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
+  const notificationCount = useSelector((state: RootState) => state.ui.notificationsOpen ? 1 : 0);
 
   const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -42,8 +47,20 @@ export const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
     navigate('/login');
   };
 
+  const handleSettingsClick = () => {
+    navigate('/settings');
+  };
+
   return (
-    <AppBar position="static" sx={{ zIndex: 1200 }}>
+    <AppBar
+      position="static"
+      sx={{
+        zIndex: 1200,
+        backgroundColor: theme.palette.background.paper,
+        color: theme.palette.text.primary,
+        boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.05)',
+      }}
+    >
       <Toolbar>
         <IconButton
           color="inherit"
@@ -60,12 +77,12 @@ export const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <IconButton color="inherit" size="large">
-            <Badge badgeContent={0} color="error">
+            <Badge badgeContent={notificationCount} color="error">
               <NotificationsIcon />
             </Badge>
           </IconButton>
 
-          <IconButton color="inherit">
+          <IconButton color="inherit" onClick={handleSettingsClick}>
             <SettingsIcon />
           </IconButton>
 
