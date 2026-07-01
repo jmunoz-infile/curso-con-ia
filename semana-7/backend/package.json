@@ -1,0 +1,33 @@
+{
+  "name": "mini-jira-api",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start --port 3001",
+    "type-check": "tsc --noEmit",
+    "export-spec": "curl -s http://localhost:3001/api/docs/spec | node -e \"const d=require('fs');process.stdin.resume();let b='';process.stdin.on('data',c=>b+=c);process.stdin.on('end',()=>d.writeFileSync('openapi.json',b));\"",
+    "test": "vitest run --reporter=verbose",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^7.3.0",
+    "@supabase/supabase-js": "^2.50.0",
+    "bcryptjs": "^2.4.3",
+    "jose": "^5.9.6",
+    "next": "^15.3.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^20.19.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitest/coverage-v8": "^2.1.9",
+    "typescript": "^5.8.3",
+    "vitest": "^2.1.9"
+  }
+}

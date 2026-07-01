@@ -1,0 +1,49 @@
+sequenceDiagram
+    actor Usuario
+    participant SPA as SPA<br/>(React 18)
+    participant API as API REST<br/>(Express / Node.js)
+    participant BD as Base de Datos<br/>(PostgreSQL 16)
+
+    Note over Usuario,BD: ── Fase 1: Carga del ticket ──
+
+    Usuario->>SPA: Abre TICKET-42 en el board
+    SPA->>API: GET /api/tickets/TICKET-42<br/>[Authorization: Bearer JWT]
+    API->>BD: SELECT * FROM tickets<br/>WHERE id = 'TICKET-42'
+    BD-->>API: { estado: "por_hacer", version: 5, ... }
+    API-->>SPA: 200 OK — { ticket, version: 5 }
+    SPA-->>Usuario: Muestra ticket en columna "Por Hacer"
+
+    Note over Usuario,BD: ── Fase 2: El usuario avanza el estado ──
+
+    Usuario->>SPA: Arrastra ticket a columna "Listo"
+    SPA->>SPA: Actualización optimista de UI<br/>(refleja "listo" visualmente)
+    SPA->>API: PATCH /api/tickets/TICKET-42<br/>{ estado: "listo", version: 5 }<br/>[Authorization: Bearer JWT]
+
+    Note over API: Validación de identidad y permisos
+
+    API->>API: 1. Verifica firma del JWT<br/>2. Extrae userId y rol
+
+    alt Permiso denegado — ticket ajeno y rol "user"
+        API-->>SPA: 403 Forbidden<br/>{ error: "Solo puedes editar tus propios tickets" }
+        SPA->>SPA: Revierte UI al estado original
+        SPA-->>Usuario: ⚠️ Muestra error de permisos
+
+    else Permiso concedido — es creador, asignado o admin
+        Note over API,BD: ── Fase 3: Control de concurrencia optimista ──
+
+        API->>BD: SELECT version FROM tickets<br/>WHERE id = 'TICKET-42'
+        BD-->>API: { version: 5 }
+
+        alt Sin conflicto — version coincide (5 == 5)
+            API->>BD: UPDATE tickets<br/>SET estado = 'listo',<br/>    version = version + 1,<br/>    actualizado_en = NOW()<br/>WHERE id = 'TICKET-42'<br/>  AND version = 5
+            BD-->>API: UPDATE 1 — 1 fila afectada
+            API-->>SPA: 200 OK<br/>{ ticket: { estado: "listo", version: 6 } }
+            SPA->>SPA: Confirma cambio optimista en UI
+            SPA-->>Usuario: ✅ Ticket en columna "Listo" confirmado
+
+        else Conflicto — otro usuario guardó primero (version en DB = 6)
+            API-->>SPA: 409 Conflict<br/>{ error: "conflict",<br/>  message: "Otro usuario editó este ticket" }
+            SPA->>SPA: Revierte UI al estado anterior
+            SPA-->>Usuario: ⚠️ "Alguien más editó este ticket<br/>mientras trabajabas. Recarga para<br/>ver los cambios y vuelve a guardar."
+        end
+    end

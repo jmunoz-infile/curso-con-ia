@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules
+.next
+__tests__
+*.test.ts
+*.spec.ts
+coverage
+.git
+.gitignore
+README.md
+*.md
